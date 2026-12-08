@@ -1,0 +1,6 @@
+{
+  "name": "AfriLingo",
+  "description": "54-country African language learning platform with regional lingua francas, tonal pronunciation guides, interactive lessons, and offline-first caching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,109 @@
+# 54-Country African Language Learning App — Project Overview
+
+## 1. Product Vision & Scope
+
+The application is a mobile language-learning platform designed to cover **all 54 recognized African countries**. Rather than creating 54 isolated course structures from scratch, the platform scales by grouping countries by region and mapping **shared regional lingua francas** (such as Swahili, Hausa, Arabic, Yorùbá, Oromo, Lingala, Akan, Fulfulde, and isiZulu/isiXhosa) alongside local and national languages.
+
+### Dual Discovery System
+
+Learners can explore content in two ways:
+
+* **Browse by Country:** Select any of the 54 African nations (across West, East, Central, Southern, and North Africa) to view key languages spoken there.
+* **Browse by Language / Family:** Search or filter directly by language or linguistic family (e.g., Akan Twi, Yorùbá, Swahili, Hausa).
+
+### Phased Rollout Strategy
+
+* **Phase 1 Launch Languages:** Start with a focused core set—such as **Akan (Twi)**, **Yorùbá**, and **Swahili**—plus optional strategic additions (such as Amharic, Zulu/Xhosa, or Hausa) to validate tonal pronunciation, non-Latin scripts/diacritics, and grammar structures early.
+* **54-Country Expansion:** Add remaining countries, dialect tags (for example, country/dialect identifiers on audio assets), and crowdsourced/moderated native speaker contributions over time.
+
+---
+
+## 2. Technical Architecture (Local-First Hosting)
+
+The architecture avoids heavy external cloud platforms like AWS in favor of **standard web hosting** (`Apache`/`Nginx`, **procedural PHP**, and **MySQL/MariaDB**), keeping infrastructure straightforward, predictable, and cost-effective.
+
+```text
+┌─────────────────────────────────────────────────────────────────────┐
+│                   Mobile Client (Kotlin + Jetpack Compose)          │
+│  ┌──────────────────────────┐       ┌────────────────────────────┐  │
+│  │  Media3 Audio Engine     │       │  Room / SQLite Local Cache │  │
+│  └────────────┬─────────────┘       └─────────────┬──────────────┘  │
+└───────────────┼───────────────────────────────────┼─────────────────┘
+                │ Direct MP3 Stream / Download      │ Offline Sync
+┌───────────────▼───────────────────────────────────▼─────────────────┐
+│              Standard Web Hosting Server (Apache / Nginx)           │
+│                                                                     │
+│  ┌──────────────────────────┐       ┌────────────────────────────┐  │
+│  │   Procedural PHP APIs    │       │   Local Audio Directory    │  │
+│  │  (Routing, JSON, Sync)   │       │   (/uploads/audio/)        │  │
+│  └────────────┬─────────────┘       └────────────────────────────┘  │
+│               │                                                     │
+│  ┌────────────▼─────────────┐                                       │
+│  │   MySQL / MariaDB DB     │                                       │
+│  └──────────────────────────┘                                       │
+└─────────────────────────────────────────────────────────────────────┘
+
+```
+
+### Client Layer (Kotlin)
+
+* **Language & UI:** **Kotlin** with **Jetpack Compose** for Android, structured cleanly so shared data/domain logic can evolve toward **Kotlin Multiplatform (KMP)** if needed.
+* **Planned Screen Flow:**
+1. **Home / Discovery:** Toggle between browsing by country (54 nations) or by language, with search and offline status indicators.
+2. **Language Hub:** Displays language details, tone/script notes, and ordered modules.
+3. **Lesson Player:** Interactive exercises (`listen_match`, `translate`, `speak_phrase`), audio playback via **Jetpack Media3 (ExoPlayer)**, answer feedback, and cultural notes.
+4. **Offline & Sync:** Module downloads for low-connectivity study and background progress synchronization.
+
+
+* **Offline-First Behavior:** Modules and `.mp3` files can be saved locally on the device in **Room/SQLite** and internal storage, with learner progress queued locally and synced to PHP endpoints when online.
+
+### Backend & Storage Layer (Procedural PHP + MySQL/MariaDB)
+
+* **Backend:** Procedural PHP endpoints serving structured JSON payloads (such as countries, modules, lesson bundles, and progress sync).
+* **Database:** MySQL/MariaDB storing countries, languages, provider routing rules, modules, lessons, exercise items, and cached audio metadata, with full Unicode support for tone marks and special characters (`ɛ`, `ɔ`, `ẹ`, `ọ`, diacritics, and non-Latin scripts).
+* **File Storage:** Audio files reside directly on the web server in `/uploads/audio/` and are referenced via relative paths or direct web URLs.
+
+---
+
+## 3. Translation, Text-to-Speech (TTS), and Audio Pipeline
+
+### Tiered API Routing Strategy
+
+Rather than relying on a single API for every language, the PHP backend acts as a router based on language configuration:
+
+* **General Coverage:** **Google Translate / Google TTS** can assist with broad baseline drafting or general languages, while treating machine translation carefully for tonal accuracy, cultural idioms, and dialect nuance.
+* **Ghanaian Languages:** **GhanaNLP** supports specialized tasks (Translation, TTS, and ASR) for languages such as **Twi, Fante, Ewe, Ga, and Kusaal** where generic global tools fall short.
+* **Other Regional APIs & Sources:** Dedicated regional models or curated sources handle languages across Nigeria, East, Central, Southern, and North Africa.
+
+### Cache-First Audio Generation
+
+To avoid paying repeatedly to regenerate the same phrase audio:
+
+1. Check if `/uploads/audio/[phrase_id].mp3` already exists on the web server.
+2. If present, serve the cached file immediately.
+3. If missing, route the text to the configured TTS provider, write the resulting audio file to `/uploads/audio/`, record the path in the database, and return it to the client.
+
+### Audio & Recording Standards
+
+* **Master Target:** Uncompressed `.wav`, 44.1 kHz or 48 kHz, 24-bit, Mono, **-16 LUFS** ($\pm 1$ LUFS), true peak max **-1.0 dBTP**, noise floor below **-60 dB**.
+* **App Distribution Target:** Compressed `.mp3` or `.aac`, 44.1 kHz, 64 kbps Mono, **-16 LUFS**, true peak max **-1.0 dBTP**.
+* **Delivery & Naming:** Clear natural pitch for tonal languages without artificial singing, ~200 ms silence padding at start and end, and standardized filenames such as `[language_code]_[country]_[dialect]_[topic]_[phrase_id].mp3` (e.g., `ak_gh_twi_greetings_001.mp3`).
+
+---
+
+## 4. Module 1 Curriculum Snapshot (Greetings & Introductions)
+
+Designed for absolute beginners to cover time-of-day greetings, asking/stating names, politeness, and cultural context:
+
+* **Akan (Twi — Ghana):** Includes honorific responses (such as `agya` and `ɛna` for elders) and pitch awareness; sample items include *Mema wo akye / Maakye* ("Good morning"), *Wo ho te sɛn?* ("How are you?"), *Me ho yɛ* ("I am fine"), *Wo din de sɛn?* ("What is your name?"), and *Me din de Kwame* ("My name is Kwame").
+* **Yorùbá (Nigeria / West Africa):** Highlights the respect prefix **`Ẹ`** and the three-tone diacritic system (high, mid, low); sample items include *Ẹ káàárọ̀* ("Good morning"), *Báwo ni?* ("How are you?"), *Dáadáa ni* ("I am fine"), *Kí ni orúkọ yín?* ("What is your name?"), and *Orúkọ mi ni Ade* ("My name is Ade").
+* **Swahili (East Africa):** Highlights consistent phonetic vowels, penultimate-syllable stress, and elder respect (`Shikamoo` / `Marahaba`); sample items include *Hujambo? / Jambo* ("Hello / How are you?"), *Sijambo* ("I am fine"), *Shikamoo* ("Respectful greeting to an elder"), *Unaitwa nani?* ("What is your name?"), and *Ninaitwa Zawadi* ("My name is Zawadi").
+
+---
+
+## 5. Build Roadmap & Key Principles
+
+1. **Database & Seed Data:** Create MySQL/MariaDB tables for countries, languages, provider routing, modules, lessons, and exercises, and seed Module 1 for launch languages.
+2. **PHP APIs & Audio Cache:** Build endpoints for browsing/lessons/sync and implement the cache-first TTS generator writing to `/uploads/audio/`.
+3. **Kotlin App Core:** Build Jetpack Compose screens, Media3 audio playback, and Room/SQLite offline caching.
+4. **Human Quality Assurance:** Pair automated TTS/translation workflows with native-speaker review so tones, diacritics, and cultural phrasing remain accurate across all 54 countries.
